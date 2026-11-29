@@ -1,14 +1,14 @@
 // Season pages: home, schedule, standings, rankings and postseason.
 
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, seasonLabel } from './ui.js?v=20261123152002';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT } from './standings.js?v=20261123152002';
-import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261123152002';
-import { ovr } from './sim.js?v=20261123152002';
-import { simGames, addGame, weekName } from './league.js?v=20261123152002';
-import { confClashes, CONF_FORMATS, confFormatName, confKind , regionalFirstRound } from './postseason.js?v=20261123152002';
-import { COMMITTEE_TIERS, gameVenue, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, regionalSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261123152002';
-import { fmtPct, hashStr } from './util.js?v=20261123152002';
-import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261123152002';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, cache, team, teamOptions, teamNames, confLogo, confHref, confColor, confInfo, gameCard, compactCard, placeholderCard, bindGameCards, openGame, resultText, DAY_NAMES, readableOn, teamInfo, logoImg, teamHref, seasonLabel } from './ui.js?v=20261128214459';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, NPI_DIALS, confStandings, conferences, regSeasonChamp, regSeasonChamps, TIEBREAKERS, quadrants, quadCuts, isIndependent, INDEPENDENT, kpi, usesKpi } from './standings.js?v=20261128214459';
+import { latestPoll, generatePoll, pollRankMap, pollSizeOf, VOTER_PANEL, voterStyle, votersOf, addRandomVoter, removeVoter } from './polls.js?v=20261128214459';
+import { ovr } from './sim.js?v=20261128214459';
+import { simGames, addGame, weekName } from './league.js?v=20261128214459';
+import { confClashes, CONF_FORMATS, confFormatName, confKind , regionalFirstRound } from './postseason.js?v=20261128214459';
+import { COMMITTEE_TIERS, gameVenue, COMMITTEE_SHORT, committeeSheet, compareTeams, mcwsVenue, postWeeks, regWeeksOf, ncaaConfig, hasSupers, fieldSize, wsTeams, formatSummary, shownSeed, regionalSeed, postseasonBonus, defaultConfTourneySize, confTourneySeeds, reseedConfTourney, proposeField, lockField, pods, nodeTeams, nodeNeeded, runnerUp, committeeOrder, autoBids, refLabel, setConfFormat, ensureLayout, confHost, setConfHost, mcwsHistory, selectionBoard, setAtLarge, confirmField, unconfirmField, bracketology, BRACKETOLOGY_FROM_WEEK } from './postseason.js?v=20261128214459';
+import { fmtPct, hashStr } from './util.js?v=20261128214459';
+import { DAY_ORDER, CONF_WEEKENDS, applyConfWeekend } from './schedule.js?v=20261128214459';
 // Win or loss for a team (no ties in this sport).
 const resultFor = (g, t) => (winnerOf(g) === t ? 'W' : 'L');
 
@@ -332,13 +332,13 @@ function pollWeeks(s) {
 
 export function renderRankings() {
   const s = S();
-  const tabs = { poll: `Top ${pollSizeOf(s)} poll`, rpi: indexName(s), sos: 'Strength of schedule', power: 'Power (OVR)', bracket: 'Bracketology' };
+  const tabs = { poll: `Top ${pollSizeOf(s)} poll`, rpi: indexName(s), ...(usesKpi(s) ? {} : { kpi: 'KPI' }), sos: 'Strength of schedule', power: 'Power (OVR)', bracket: 'Bracketology' };
   app.innerHTML = `
     <div class="section-head"><h1>${seasonLabel(s.year)} Rankings</h1></div>
     <div class="steps">${Object.entries(tabs).map(([k, l]) => `<a href="#/rankings" data-tab="${k}" class="${ui.rankTab === k ? 'active' : ''}">${l}</a>`).join('')}</div>
     <div id="rk"></div>`;
   $$('[data-tab]').forEach(a => (a.onclick = e => { e.preventDefault(); ui.rankTab = a.dataset.tab; ui.editPoll = null; renderRankings(); }));
-  ({ poll: renderPollTab, rpi: renderRpiTab, sos: renderSosTab, power: renderPowerTab, bracket: renderBracketology })[ui.rankTab]($('#rk'));
+  ({ poll: renderPollTab, rpi: renderRpiTab, kpi: renderKpiTab, sos: renderSosTab, power: renderPowerTab, bracket: renderBracketology })[ui.rankTab]($('#rk'));
 }
 
 // Hover (or focus, or tap) a team's record for the week to see the games:
@@ -571,6 +571,7 @@ function renderBracketology(root) {
 }
 
 function renderRpiTab(root) {
+  if (usesKpi(S())) return renderKpiTab(root);
   if (usesNpi(S())) return renderNpiTab(root);
   const s = S(), r = rating(s), recs = cache.recs(), pr = cache.ranks(), Q = quadrants(s, r);
   const qc = (t, i) => { const x = Q[t].rec[i]; return `<td class="num${x.w + x.l ? '' : ' muted'}">${x.w}-${x.l}</td>`; };
@@ -594,6 +595,18 @@ function renderNpiTab(root) {
     <tbody>${teams.map(t => `<tr><td class="num"><b>${r[t].rank}</b></td><td>${team(t, { rank: false })}</td><td>${confLogo(s.teams[t].conference, 18)}</td><td class="num">${recs[t].w}-${recs[t].l}</td>
       <td class="num${r[t].dropped ? '' : ' muted'}">${adj(t)}</td><td class="num">${fmtPct(r[t].wp)}</td><td class="num">${r[t].sos.toFixed(2)}</td><td class="num">${r[t].qwb.toFixed(2)}</td><td class="num"><b>${r[t].npi.toFixed(3)}</b></td><td class="num muted">${r[t].sosRank ?? ''}</td><td class="num muted">${pr[t] ?? ''}</td>${[0, 1, 2, 3].map(i => qc(t, i)).join('')}</tr>`).join('') || '<tr><td colspan="15" class="muted">The NPI starts once games are played.</td></tr>'}</tbody></table></div>
     <p class="small muted">The Power Index (NPI), with the dials used for Division III ${s.settings?.innings === 9 ? "baseball" : "softball"}: each game is worth ${D.win} for a win plus ${D.sos}% of the opponent's NPI, plus a quality-win bonus of (opponent's NPI − ${D.qwbBase}) × ${D.qwbMult} for a win over a team above ${(+D.qwbBase).toFixed(2)}; a loss is worth ${D.sos}% of the opponent's NPI. ${where} A team's NPI is the average of its games, and it keeps at least ${D.minWins} wins, dropping any others that would lower its NPI (the NPI record). Every team starts at 50 and the NPIs are worked out again until they settle; the quality-win bonuses are then added, figured from the opponents' NPIs without bonuses. The committee picks the at-large teams and seeds the field in NPI order. ${quadText(Object.keys(s.teams).length)}</p></div>`;
+}
+
+// The KPI tab (settings.index 'kpi' makes it the selection index too).
+function renderKpiTab(root) {
+  const s = S(), r = kpi(s), recs = cache.recs(), pr = cache.ranks(), idx = usesKpi(s) ? null : rating(s);
+  const teams = Object.keys(s.teams).filter(t => r[t].games).sort((a, b) => r[a].rank - r[b].rank);
+  const rec = t => `${recs[t].w}-${recs[t].l}${recs[t].t ? `-${recs[t].t}` : ''}`, f = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(3);
+  root.innerHTML = `<div class="card"><div class="table-wrap"><table>
+    <thead><tr><th class="num">KPI</th><th>Team</th><th>Conf</th><th class="num">Record</th><th class="num">Rating</th><th class="num" title="Best single result">Best</th><th class="num" title="Worst single result">Worst</th><th class="num" title="Strength of schedule rank">SOS</th>${idx ? `<th class="num">${indexName(s)}</th>` : ''}<th class="num">Poll</th></tr></thead>
+    <tbody>${teams.map(t => `<tr><td class="num"><b>${r[t].rank}</b></td><td>${team(t, { rank: false })}</td><td>${confLogo(s.teams[t].conference, 18)}</td><td class="num">${rec(t)}</td>
+      <td class="num"><b>${f(r[t].kpi)}</b></td><td class="num good">${f(r[t].best)}</td><td class="num bad">${f(r[t].worst)}</td><td class="num muted">${r[t].sosRank ?? ''}</td>${idx ? `<td class="num muted">${idx[t]?.rank ?? ''}</td>` : ''}<td class="num muted">${pr[t] ?? ''}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">The KPI starts once gamees are played.</td></tr>'}</tbody></table></div>
+    <p class="small muted">The KPI (Kevin Pauga Index) rates every game from −1 to +1 and averages them. A win is worth +0.25 to +0.85, more against a better opponent; a loss −0.25 to −0.85, worse against a weaker one; a tie falls in between. An away result counts 0.05 better and a home result 0.05 worse, and the margin adds up to 0.1 either way, leveling off so a blowout counts little more than a solid win. Opponent strength is ⅔ the opponent's winning percentage (not counting gamees against this team) and ⅓ its opponents'. ${usesKpi(s) ? 'The KPI is this season\'s selection index (Settings).' : `It's shown alongside the ${indexName(s)}, the selection index; Settings can make the KPI the index instead.`}</p></div>`;
 }
 
 function renderSosTab(root) {

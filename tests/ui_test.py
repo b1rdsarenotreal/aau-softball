@@ -200,12 +200,22 @@ try:
         assert pg.locator(".hotseat h2", has_text="Hot seat").count() == 1, "hot seat panel"
         assert pg.locator(".hotseat [data-fire]").count() == pg.locator(".hotseat [data-keep]").count(), "every suggestion has Fire and Keep"
         pg.screenshot(path=f"{OUT}/15-offseason.png", full_page=True)
+        t = pg.locator("#app").inner_text()
+        assert "Class rankings" in t and "Transfer portal" in t, "recruiting on the offseason page"
+        pg.goto(url + "#/rankings"); pg.wait_for_timeout(300); pg.click('[data-tab="kpi"]'); pg.wait_for_timeout(300)
+        assert "Kevin Pauga" in pg.locator("#app").inner_text(), "the KPI tab"
+        pg.screenshot(path=f"{OUT}/15k-kpi.png", full_page=True)
+        pg.goto(url + "#/team/Texas"); pg.wait_for_timeout(300)
+        assert "Roster pipeline" in pg.locator("#app").inner_text(), "the roster pipeline on the team page"
+        pg.goto(url + "#/offseason"); pg.wait_for_selector("#o-start")
         pg.click("#o-conf"); pg.fill("#cf-name", "Summit"); pg.click("#cf-save"); pg.wait_for_timeout(300)
         for t in ["Rochester", "Brandeis", "NYU"]:
             pg.select_option(f"select[data-dconf='{t}']", "Summit"); pg.wait_for_timeout(150)
         pg.click("button[data-addto='Summit']"); pg.fill("#f-school", "Omaha"); pg.fill("#f-coach", "Pat Casey"); pg.click("#f-save"); pg.wait_for_timeout(300)
         # Coaching carousel: Texas hires Purdue's coach, Purdue hires someone new
         pg.click("button[data-hire='Texas']"); pg.wait_for_selector("dialog[open] .cand")
+        assert pg.locator("dialog[open] .short-list .cand").count() >= 3, "the search committee's shortlist"
+        pg.click("dialog[open] details summary")
         pg.locator("dialog[open] .cand", has_text="Magali Frezzotti").locator("[data-pick]").click(); pg.wait_for_timeout(300)
         assert pg.locator(".job", has_text="Purdue").count() == 1, "Purdue job is open"
         assert "leaves Purdue for" in pg.locator(".moves").inner_text(), "move logged"
