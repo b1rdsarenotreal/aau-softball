@@ -205,6 +205,11 @@ try:
         pg.goto(url + "#/rankings"); pg.wait_for_timeout(300); pg.click('[data-tab="kpi"]'); pg.wait_for_timeout(300)
         assert "Kevin Pauga" in pg.locator("#app").inner_text(), "the KPI tab"
         pg.screenshot(path=f"{OUT}/15k-kpi.png", full_page=True)
+        pg.goto(url + "#/history"); pg.wait_for_timeout(300); pg.click('[data-htab="recruiting"]'); pg.wait_for_timeout(300)
+        t = pg.locator("#app").inner_text()
+        assert "Class rankings" in t and "Top classes by season" in t, "recruiting history"
+        pg.screenshot(path=f"{OUT}/15r-recruiting-history.png", full_page=True)
+        pg.click('[data-htab="champions"]'); pg.wait_for_timeout(200)
         pg.goto(url + "#/team/Texas"); pg.wait_for_timeout(300)
         assert "Roster pipeline" in pg.locator("#app").inner_text(), "the roster pipeline on the team page"
         pg.goto(url + "#/offseason"); pg.wait_for_selector("#o-start")
