@@ -165,7 +165,8 @@ that rule doesn't include this repo.)
   game is worth -1 to +1 by opponent strength, site and margin
   (`KPI_MARGIN`), averaged. It has a Rankings tab, and Settings can make it
   the selection index (`settings.index` 'kpi', `usesKpi`; `rating()` then
-  returns it, the committee keeping its tiers).
+  returns it, the committee keeping its tiers). Otherwise it's a Tier 2
+  criterion of the committee (`kpiRank` in `committeeSheet`, the owner's ask).
 
 ## Before every commit
 
