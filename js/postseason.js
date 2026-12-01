@@ -12,10 +12,10 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261201011853';
-import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261201011853';
-import { generatePoll } from './polls.js?v=20261201011853';
-import { hashStr } from './util.js?v=20261201011853';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261201013857';
+import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261201013857';
+import { generatePoll } from './polls.js?v=20261201013857';
+import { hashStr } from './util.js?v=20261201013857';
 
 // ---------- tournament format ----------
 
@@ -328,34 +328,82 @@ function doubleElim(final = 'g7') {
   return n;
 }
 
-// One MCWS bracket (Bracket A or B): the 4-team NCAA double elimination,
-// shifted a day for Bracket B so the two brackets alternate.
-// MCWS days (both brackets play the same days): opening games Friday, Game 4
-// Saturday, Games 3 and 5 Sunday, bracket finals Monday. In a 4-team MCWS
-// the Championship Series follows on Monday, Tuesday and Wednesday.
+// The 4-team World Series (wsSize 4): opening games Friday, Game 4
+// Saturday, Games 3 and 5 Sunday, then the Championship Series Monday,
+// Tuesday and Wednesday.
 const WS_DAYS = { G1: ['Fri', 1], G2: ['Fri', 1.1], G4: ['Sat', 2], G3: ['Sun', 3], G5: ['Sun', 3.1], G6: ['Mon', 4], G7: ['Mon', 4.1], F1: ['Mon', 4], F2: ['Tue', 5], F3: ['Wed', 6] };
 function wsDays(nodes) {
   for (const n of nodes) if (WS_DAYS[n.key]) [n.day, n.t] = WS_DAYS[n.key];
   return nodes;
 }
-function wsBracketNodes() {
-  const n = wsDays(doubleElim('g7'));
+
+// The 8-team World Series, game by game as the real ones are played now
+// (the owner's ask, Dec. 2026). `settings.wsFormat` is 'wcws' (softball) or
+// 'mcws' (baseball). Each bracket keeps the 4-team keys: G1 and G2 open,
+// G3 the elimination game (their losers), G4 the winners' game, G5 the
+// elimination final (G3's winner and a winners'-game loser), G6 the final
+// (G4's winner and G5's), G7 the if-necessary game.
+//   WCWS: Thursday all four opening games (Bracket A's, then B's); Friday the
+//   two elimination games; Saturday the two winners' games; Sunday the
+//   crossovers: each bracket's elimination winner plays the other bracket's
+//   winners'-game loser (`peer` refs); Monday the semifinals, the
+//   if-necessary games right after; the Championship Series Wednesday,
+//   Thursday and Friday.
+//   MCWS: Bracket A opens Friday, Bracket B Saturday; A's elimination and
+//   winners' games Sunday, B's Monday; both elimination finals Tuesday; the
+//   bracket finals Wednesday and any if-necessary games Thursday; the
+//   Championship Series Saturday, Sunday and Monday.
+export const wsFormat = season => season.settings?.wsFormat || (season.settings?.innings === 9 ? 'mcws' : 'wcws');
+export const WS_SCHEDULE = {
+  wcws: {
+    A: { G1: ['Thu', 1], G2: ['Thu', 1.1], G3: ['Fri', 2], G4: ['Sat', 3], G5: ['Sun', 4], G6: ['Mon', 5], G7: ['Mon', 5.1] },
+    B: { G1: ['Thu', 1.2], G2: ['Thu', 1.3], G3: ['Fri', 2.1], G4: ['Sat', 3.1], G5: ['Sun', 4.1], G6: ['Mon', 5.2], G7: ['Mon', 5.3] },
+    finals: ['Wed', 'Thu', 'Fri'],
+  },
+  mcws: {
+    A: { G1: ['Fri', 1], G2: ['Fri', 1.1], G3: ['Sun', 3], G4: ['Sun', 3.1], G5: ['Tue', 5], G6: ['Wed', 6], G7: ['Thu', 7] },
+    B: { G1: ['Sat', 2], G2: ['Sat', 2.1], G3: ['Mon', 4], G4: ['Mon', 4.1], G5: ['Tue', 5.1], G6: ['Wed', 6.1], G7: ['Thu', 7.1] },
+    finals: ['Sat', 'Sun', 'Mon'],
+  },
+};
+function wsBracketNodes(fmt = 'mcws', bracket = 'A') {
+  const n = doubleElim('g7'), days = WS_SCHEDULE[fmt][bracket];
   for (const x of n) {
-    if (x.key === 'G6') x.label = 'Bracket final';
-    if (x.key === 'G7') x.label = 'Bracket final (if necessary)';
+    [x.day, x.t] = days[x.key];
+    if (fmt === 'wcws') {
+      if (x.key === 'G5') { x.b = { l: 'G4', peer: true }; x.label = 'Game 5 (elimination, crossover)'; }
+      if (x.key === 'G6') x.label = 'Semifinal';
+      if (x.key === 'G7') x.label = 'Semifinal (if necessary)';
+    } else {
+      if (x.key === 'G6') x.label = 'Bracket final';
+      if (x.key === 'G7') x.label = 'Bracket final (if necessary)';
+    }
   }
   return n;
 }
-// MCWS events built by older versions: move games not yet played to these days.
+// World Series events built by older versions, or for the other format:
+// games not yet played move to this format's days (and matchups).
 function fixWsDays(season, ev) {
+  const fmt = wsFormat(season);
+  const tpl = ev.bracket ? Object.fromEntries(wsBracketNodes(fmt, ev.bracket).map(x => [x.key, x]))
+    : ev.id === 'ws-F' ? Object.fromEntries(seriesNodes(WS_SCHEDULE[fmt].finals).map(x => [x.key, x])) : null;
   for (const n of ev.nodes) {
-    const want = WS_DAYS[n.key];
-    if (!want || (n.day === want[0] && n.t === want[1])) continue;
+    const want = tpl ? (tpl[n.key] ? [tpl[n.key].day, tpl[n.key].t] : null) : WS_DAYS[n.key];
+    if (!want) continue;
     const g = n.gameId && season.games.find(x => x.id === n.gameId);
     if (g && isFinal(g)) continue;
+    if (tpl?.[n.key]) { n.a = tpl[n.key].a; n.b = tpl[n.key].b; n.label = tpl[n.key].label; }
+    if (n.day === want[0] && n.t === want[1]) continue;
     [n.day, n.t] = want;
     if (g) { g.day = want[0]; g.order = want[1]; }
   }
+}
+// The two brackets of an 8-team World Series see each other (the WCWS
+// crossovers); not saved.
+function linkWsBrackets(br) {
+  if (br?.length !== 2) return;
+  Object.defineProperty(br[0], 'peer', { value: br[1], configurable: true, writable: true, enumerable: false });
+  Object.defineProperty(br[1], 'peer', { value: br[0], configurable: true, writable: true, enumerable: false });
 }
 
 // Brackets saved by older versions lack the layout fields (sec, col, code,
@@ -389,7 +437,8 @@ const BYE = '__bye__';
 function resolve(ev, ref) {
   if (!ref) return null;
   if ('seed' in ref) return ev.seeds[ref.seed] ?? BYE;
-  const n = nodeOf(ev, ref.w || ref.l);
+  const src = ref.peer ? ev.peer : ev;
+  const n = src && nodeOf(src, ref.w || ref.l);
   if (!n) return null;
   return ref.w ? n.winner : n.loser;
 }
@@ -448,7 +497,10 @@ function advanceEvent(season, ev, { type, week, name }) {
       const a = resolve(ev, node.a), b = resolve(ev, node.b);
       if (!a || !b) continue;
       if (a === BYE || b === BYE) { node.winner = a === BYE ? b : a; node.loser = BYE; changed = true; continue; }
-      const ia = ev.seeds.indexOf(a), ib = ev.seeds.indexOf(b);
+      let ia = ev.seeds.indexOf(a), ib = ev.seeds.indexOf(b);
+      // A WCWS crossover brings in a team from the other bracket: the better
+      // national seed is home.
+      if (ia < 0 || ib < 0) { ia = nationalSeed(season, a); ib = nationalSeed(season, b); }
       let home = ia <= ib ? a : b, away = home === a ? b : a;
       const hosted = ev.host && (home === ev.host || away === ev.host);
       if (hosted && away === ev.host) [home, away] = [away, home];
@@ -922,10 +974,10 @@ function wsQualifiers(season) {
 
 // 8-team MCWS brackets: Bracket A holds paths 1, 4, 5, 8 (games 1 vs 8 and
 // 4 vs 5); Bracket B holds paths 2, 3, 6, 7 (2 vs 7 and 3 vs 6).
-function buildWsBrackets(q) {
+function buildWsBrackets(q, fmt = 'mcws') {
   return [
-    { id: 'ws-A', kind: 'regional', bracket: 'A', seeds: [q[0], q[3], q[4], q[7]], host: null, nodes: wsBracketNodes(), champion: null, name: 'Bracket A' },
-    { id: 'ws-B', kind: 'regional', bracket: 'B', seeds: [q[1], q[2], q[5], q[6]], host: null, nodes: wsBracketNodes(), champion: null, name: 'Bracket B' },
+    { id: 'ws-A', kind: 'regional', bracket: 'A', seeds: [q[0], q[3], q[4], q[7]], host: null, nodes: wsBracketNodes(fmt, 'A'), champion: null, name: 'Bracket A' },
+    { id: 'ws-B', kind: 'regional', bracket: 'B', seeds: [q[1], q[2], q[5], q[6]], host: null, nodes: wsBracketNodes(fmt, 'B'), champion: null, name: 'Bracket B' },
   ];
 }
 
@@ -976,11 +1028,14 @@ export function progress(season) {
   const q = wsQualifiers(season);
   const wsName = season.settings.mcwsName || 'World Series';
   if (cfg.wsSize === 8) {
-    syncStage(season, 'mcwsBrackets', q ? q.join('|') : null, () => buildWsBrackets(q));
+    syncStage(season, 'mcwsBrackets', q ? q.join('|') : null, () => buildWsBrackets(q, wsFormat(season)));
+    linkWsBrackets(p.mcwsBrackets);
     for (const ev of p.mcwsBrackets || []) fixWsDays(season, ev);
-    for (const ev of p.mcwsBrackets || []) advanceEvent(season, ev, { type: 'mcws', week: W.mcws, name: `${wsName} · ${ev.name}` });
+    // Twice: a WCWS crossover in one bracket waits on the other's results.
+    for (let pass = 0; pass < 2; pass++) for (const ev of p.mcwsBrackets || []) advanceEvent(season, ev, { type: 'mcws', week: W.mcws, name: `${wsName} · ${ev.name}` });
     const bw = p.mcwsBrackets?.every(ev => ev.champion) ? p.mcwsBrackets.map(ev => ev.champion).sort((a, b) => nationalSeed(season, a) - nationalSeed(season, b)) : null;
-    syncStage(season, 'mcwsFinals', bw ? bw.join('|') : null, () => ({ id: 'ws-F', kind: 'series', seeds: bw, host: null, nodes: seriesNodes(), champion: null, name: 'Championship Series' }));
+    syncStage(season, 'mcwsFinals', bw ? bw.join('|') : null, () => ({ id: 'ws-F', kind: 'series', seeds: bw, host: null, nodes: seriesNodes(WS_SCHEDULE[wsFormat(season)].finals), champion: null, name: 'Championship Series' }));
+    if (p.mcwsFinals) fixWsDays(season, p.mcwsFinals);
     if (p.mcwsFinals) advanceEvent(season, p.mcwsFinals, { type: 'mcws', week: W.finals, name: `${wsName} Finals` });
   } else {
     const seeded = q ? [...q].sort((a, b) => nationalSeed(season, a) - nationalSeed(season, b)) : null;
@@ -1154,8 +1209,8 @@ export function nodeNeeded(ev, node) { return !node.cond || condMet(ev, node); }
 // "Winner of SF-1" style text for an undecided slot.
 export function refLabel(ev, ref) {
   if (!ref || 'seed' in ref) return null;
-  const n = nodeOf(ev, ref.w || ref.l);
-  return `${ref.w ? 'Winner' : 'Loser'} of ${n?.code || n?.key || '?'}`;
+  const src = ref.peer ? ev.peer : ev, n = src && nodeOf(src, ref.w || ref.l);
+  return `${ref.w ? 'Winner' : 'Loser'} of ${ref.peer ? `${src?.name || 'the other bracket'} ` : ''}${n?.code || n?.key || '?'}`;
 }
 
 // Change a conference tournament's format before it starts.

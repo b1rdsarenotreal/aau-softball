@@ -3,7 +3,8 @@ import { confWeeksFor } from '../js/schedule.js';
 import assert from 'node:assert/strict';
 import { estimateHE, backfillHitsErrors, applyResult, afterChange, newSeason, pointsLeft } from '../js/league.js';
 import { migrateLeague } from '../js/league.js';
-import { gameVenue, citySiteNames, regionalSeed } from '../js/postseason.js';
+import { gameVenue, citySiteNames, regionalSeed, WS_SCHEDULE, wsFormat } from '../js/postseason.js';
+const PS = { WS_SCHEDULE, wsFormat };
 import { deleteConference, newLeague, currentSeason, simGames, startNextSeason, addTeam, addConference, renameTeam, beginOffseason, draftRemoveTeam, draftWarnings, coachName, weekName, hireCoach, newCoach, availableCoaches } from '../js/league.js';
 import { bracketology, selectionBoard, setAtLarge, confirmField, mcwsPlaces, mcwsHistory, setConfHost, shownSeed, setConfFormat, postWeeks, wsTeams, ncaaProblems, fieldSize } from '../js/postseason.js';
 import { records, rpi, confStandings, isFinal, regSeasonChamps, regSeasonChamp, quadrants } from '../js/standings.js';
@@ -495,9 +496,9 @@ runFormat({ regionals: 8, perRegional: 2, wsSize: 4 }, se => {
 // 32 teams, 16 two-team regionals, 8 supers, 8-team MCWS
 runFormat({ regionals: 16, perRegional: 2, wsSize: 8 }, se => {
   assert.equal(se.post.supers.length, 8);
-  // MCWS days: openers Friday, G4 Saturday, G3 and G5 Sunday, bracket finals Monday (both brackets).
+  // World Series days: this side's real format (WS_SCHEDULE).
   for (const ev of se.post.mcwsBrackets) for (const g of se.games.filter(g => g.event === ev.id)) {
-    assert.equal(g.day, { G1: 'Fri', G2: 'Fri', G4: 'Sat', G3: 'Sun', G5: 'Sun', G6: 'Mon', G7: 'Mon' }[g.node], `${ev.name} ${g.node} day`);
+    assert.equal(g.day, PS.WS_SCHEDULE[PS.wsFormat(se)][ev.bracket][g.node][0], `${ev.name} ${g.node} day`);
   }
   // Super regional Game 2: still at the host's field, but the visitor is the home team.
   for (const ev of se.post.supers) {
@@ -1053,7 +1054,7 @@ console.log(`all checks ok in ${Date.now() - t0} ms`);
   assert.equal(ST.indexName(s0), 'KPI');
   assert.equal(ST.rating(s0)[top].rank, 1);
   s0.settings.index = was;
-  { const PS = await import('../js/postseason.js'); assert.equal(PS.committeeSheet(s0).stat[top].kpiRank, 1); assert.ok(PS.COMMITTEE_TIERS[1].items.some(([k]) => k === 'kpi'), 'the KPI is a Tier 2 criterion'); }
+  { const PS2 = await import('../js/postseason.js'); assert.equal(PS2.committeeSheet(s0).stat[top].kpiRank, 1); assert.ok(PS2.COMMITTEE_TIERS[1].items.some(([k]) => k === 'kpi'), 'the KPI is a Tier 2 criterion'); }
   // The offseason: classes, the portal and development on top.
   const d = LG.beginOffseason(Lr);
   assert.ok(d.plan && Object.keys(d.plan.classes).length === n0, 'every team signs a class');
@@ -1078,4 +1079,24 @@ console.log(`all checks ok in ${Date.now() - t0} ms`);
   const c1 = Object.values(old.seasons[y0 + 1].teams).map(t => t.units.find(u => u.year === y0 + 1));
   assert.ok(c1.every(u => u && !u.legacy && u.rank >= 1), 'later classes come from the season before');
   console.log(`  recruiting ok: KPI ${top} ${K[top].kpi.toFixed(3)}, ${d.plan.entries.filter(e => e.to).length} transfers`);
+}
+
+// The 8-team World Series, day by day as the real ones (the owner's ask,
+// Dec. 2026): softball's WCWS with Sunday crossovers, baseball's MCWS.
+{ const LG = await import('../js/league.js');
+  const want = {
+    softball: { 'ws-A G1': 'Thu', 'ws-B G1': 'Thu', 'ws-A G3': 'Fri', 'ws-A G4': 'Sat', 'ws-B G5': 'Sun', 'ws-A G6': 'Mon', 'ws-F S1': 'Wed', 'ws-F S2': 'Thu' },
+    baseball: { 'ws-A G1': 'Fri', 'ws-B G1': 'Sat', 'ws-A G4': 'Sun', 'ws-B G4': 'Mon', 'ws-A G5': 'Tue', 'ws-B G6': 'Wed', 'ws-F S1': 'Sat', 'ws-F S2': 'Sun' },
+  };
+  for (const side of ['softball', 'baseball']) {
+    const L = LG.newLeague({ side }), s = LG.currentSeason(L);
+    LG.simGames(s, undefined, { autoLock: true });
+    assert.equal(s.phase, 'complete');
+    const day = Object.fromEntries(s.games.filter(g => g.type === 'mcws').map(g => [`${g.event} ${g.node}`, g.day]));
+    for (const [k, d] of Object.entries(want[side])) assert.equal(day[k], d, `${side} ${k}`);
+    const [A, B] = s.post.mcwsBrackets, g5 = s.games.find(g => g.event === 'ws-A' && g.node === 'G5');
+    if (side === 'softball') assert.ok([g5.home, g5.away].some(t => B.seeds.includes(t)) && [g5.home, g5.away].some(t => A.seeds.includes(t)), 'WCWS crossover');
+    else assert.ok([g5.home, g5.away].every(t => A.seeds.includes(t)), 'MCWS brackets stay apart');
+  }
+  console.log('  World Series days ok');
 }

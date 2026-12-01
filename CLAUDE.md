@@ -33,6 +33,18 @@ that rule doesn't include this repo.)
   baseball saves; the owner's rule, Nov. 2026). The World Series is the College World Series at
   Charles Schwab Field, Omaha; softball's is the Women's College World Series
   at Devon Park, Oklahoma City.
+- The 8-team World Series is played game by game as the real ones are now
+  (`settings.wsFormat`, `WS_SCHEDULE` in `js/postseason.js`, the owner's
+  ask, Dec. 2026). Softball 'wcws': Thursday the four openers, Friday the
+  elimination games, Saturday the winners' games, Sunday the crossovers
+  (each bracket's G5 takes the other bracket's G4 loser: `peer` refs, the
+  two bracket events linked by `linkWsBrackets`, not saved), Monday the
+  semifinals and if-necessary games, the Championship Series Wed–Fri.
+  Baseball 'mcws': Bracket A Fri, B Sat, A's G3/G4 Sun, B's Mon, both G5s
+  Tue, bracket finals Wed, if necessary Thu, the Championship Series
+  Sat–Mon. `fixWsDays` moves unplayed games of older saves to these days.
+  `gameDate` puts a postseason game after a later weekday's game of its
+  event in the same week into the next week.
 - A conference of `confHomeAwayMax` (5) or fewer teams plays each rival
   twice, a 3-game series at each field (the owner's rule, Nov. 2026); bigger
   conferences play each rival once, the host swapping every year. Both sides.

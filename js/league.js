@@ -1,16 +1,16 @@
 // League (dynasty) lifecycle: creating the league, saving results,
 // simulating, adding teams and conferences, and rolling into new seasons.
 
-import { DEFAULT_LOGOS, AAU_LOGO_SET } from './logo-import.js?v=20261201011853';
-import { START_YEAR, CONFERENCES, CONF_LOGO_LINKS, COACHES, SIDES, sideOf, seedTeams, makeTeam, fillSite } from './data.js?v=20261201011853';
-import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261201011853';
-import { simulateGame, estimateHitsErrors, gameRules, OVR_WEIGHTS } from './sim.js?v=20261201011853';
-import { generatePoll, releaseDuePolls } from './polls.js?v=20261201011853';
-import { replayRatings, ensureBase } from './ratings.js?v=20261201011853';
-import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, postseasonFinish, citySiteNames, wsTeams } from './postseason.js?v=20261201011853';
-import { isFinal, records, INDEPENDENT } from './standings.js?v=20261201011853';
-import { rng, normal, clamp, hashStr } from './util.js?v=20261201011853';
-import { legacyUnits, recruitingPlan, applyPlan, pipeline, lastYear, unitValue, starsFromRank } from './recruiting.js?v=20261201011853';
+import { DEFAULT_LOGOS, AAU_LOGO_SET } from './logo-import.js?v=20261201013857';
+import { START_YEAR, CONFERENCES, CONF_LOGO_LINKS, COACHES, SIDES, sideOf, seedTeams, makeTeam, fillSite } from './data.js?v=20261201013857';
+import { generateSchedule, blankGame, DAY_ORDER, DEFAULT_REG_WEEKS, confWeeksFor, confRounds, confSeriesCounts } from './schedule.js?v=20261201013857';
+import { simulateGame, estimateHitsErrors, gameRules, OVR_WEIGHTS } from './sim.js?v=20261201013857';
+import { generatePoll, releaseDuePolls } from './polls.js?v=20261201013857';
+import { replayRatings, ensureBase } from './ratings.js?v=20261201013857';
+import { progress, lockField, postWeeks, allEvents, regWeeksOf, DEFAULT_NCAA, pickConfHosts, postseasonFinish, citySiteNames, wsTeams } from './postseason.js?v=20261201013857';
+import { isFinal, records, INDEPENDENT } from './standings.js?v=20261201013857';
+import { rng, normal, clamp, hashStr } from './util.js?v=20261201013857';
+import { legacyUnits, recruitingPlan, applyPlan, pipeline, lastYear, unitValue, starsFromRank } from './recruiting.js?v=20261201013857';
 
 export const SCHEMA_VERSION = 4;
 
@@ -23,8 +23,8 @@ export const SCHEMA_VERSION = 4;
 // midweek game every week (mostly one on Tuesday, sometimes Tuesday and
 // Wednesday, never a doubleheader), the College World Series.
 const SIDE_SETTINGS = {
-  softball: { innings: 7, runRule: true, tiebreaker: true, mcwsName: "Women's College World Series", mcwsVenue: 'Devon Park', mcwsCity: 'Oklahoma City, Okla.', regWeeks: 13, midweek: 'mixed', midweekFreq: 'half', tourneyWeeks: 3, tourneyShare: 1.5, nonConfSeriesGames: 3, midweekStart: 4, confHomeAwayMax: 5 },
-  baseball: { innings: 9, runRule: true, runRuleRuns: 10, runRuleAfter: 7, tiebreaker: false, mcwsName: 'College World Series', mcwsVenue: 'Charles Schwab Field', mcwsCity: 'Omaha, Neb.', startWeeksLater: 2, regWeeks: 13, midweek: 'mostly-single', midweekFreq: 'most', tourneyWeeks: 2, tourneyShare: 0.35, nonConfSeriesGames: 4, midweekStart: 2, confHomeAwayMax: 5 },
+  softball: { wsFormat: 'wcws', innings: 7, runRule: true, tiebreaker: true, mcwsName: "Women's College World Series", mcwsVenue: 'Devon Park', mcwsCity: 'Oklahoma City, Okla.', regWeeks: 13, midweek: 'mixed', midweekFreq: 'half', tourneyWeeks: 3, tourneyShare: 1.5, nonConfSeriesGames: 3, midweekStart: 4, confHomeAwayMax: 5 },
+  baseball: { wsFormat: 'mcws', innings: 9, runRule: true, runRuleRuns: 10, runRuleAfter: 7, tiebreaker: false, mcwsName: 'College World Series', mcwsVenue: 'Charles Schwab Field', mcwsCity: 'Omaha, Neb.', startWeeksLater: 2, regWeeks: 13, midweek: 'mostly-single', midweekFreq: 'most', tourneyWeeks: 2, tourneyShare: 0.35, nonConfSeriesGames: 4, midweekStart: 2, confHomeAwayMax: 5 },
 };
 function baseSettings(side = 'softball') {
   return {

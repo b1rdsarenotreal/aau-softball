@@ -1,22 +1,22 @@
 // League pages: teams, team profiles, conferences, history, settings.
 
-import { readAauLogos, applyAauLogos, DEFAULT_LOGOS } from './logo-import.js?v=20261201011853';
-import { AAU_SCHOOLS, AAU_CONFERENCES, AAU_PROGRAMS } from './aau-schools.js?v=20261201011853';
-import { realignmentFor, applyRealignment, skipRealignment, JOIN_RATING, onRealignmentLoaded } from './realign.js?v=20261201011853';
-import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGame, resultText, seasonLabel, seasonSpan } from './ui.js?v=20261201011853';
-import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261201011853';
-import { ovr, gameRules } from './sim.js?v=20261201011853';
-import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261201011853';
-import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillHitsErrors, placeRemaining, clearPoints, pointsLeft, migrateLeague, syncCoachBonus, devTotal, coachResumes, coachPrestige, prestigeLabel, coachBonus, programPrestiges, programLabel, fitLabel, defaultSettings, prestigeOf, syncRecruiting, coachShortlist, hireUnnamed } from './league.js?v=20261201011853';
-import { starsLabel, describeUnit, POS, RATING_LABEL } from './recruiting.js?v=20261201011853';
-import { sideOf } from './data.js?v=20261201011853';
-import { hotSeat, HEAT } from './hotseat.js?v=20261201011853';
-import { setRating } from './ratings.js?v=20261201011853';
-import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261201011853';
-import { MIDWEEK, MIDWEEK_FREQ, MIDWEEK_SHARE, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261201011853';
-import { exportLeague, clearLeague } from './store.js?v=20261201011853';
-import { clamp, fmtPct } from './util.js?v=20261201011853';
-import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261201011853';
+import { readAauLogos, applyAauLogos, DEFAULT_LOGOS } from './logo-import.js?v=20261201013857';
+import { AAU_SCHOOLS, AAU_CONFERENCES, AAU_PROGRAMS } from './aau-schools.js?v=20261201013857';
+import { realignmentFor, applyRealignment, skipRealignment, JOIN_RATING, onRealignmentLoaded } from './realign.js?v=20261201013857';
+import { ctx, S, app, modal, $, $$, esc, toast, changed, persist, flushSave, cache, team, teamInfo, logoImg, teamOptions, teamHref, confLogo, confHref, confInfo, confColor, imageFileToDataUrl, readableOn, openGame, resultText, seasonLabel, seasonSpan } from './ui.js?v=20261201013857';
+import { isFinal, winnerOf, records, rpi, rating, indexName, usesNpi, confStandings, regSeasonChamp, regSeasonChamps, isIndependent } from './standings.js?v=20261201013857';
+import { ovr, gameRules } from './sim.js?v=20261201013857';
+import { latestPoll, pollRankMap, pollSizeOf, POLL_SIZES, DEFAULT_POLL_SIZE } from './polls.js?v=20261201013857';
+import { addTeam, removeTeam, renameTeam, addConference, renameConference, deleteConference, rebuildSchedule, startNextSeason, weekName, newLeague, beginOffseason, draftRemoveTeam, draftRestoreTeam, draftWarnings, coachName, coachSchool, hireCoach, newCoach, availableCoaches, backfillHitsErrors, placeRemaining, clearPoints, pointsLeft, migrateLeague, syncCoachBonus, devTotal, coachResumes, coachPrestige, prestigeLabel, coachBonus, programPrestiges, programLabel, fitLabel, defaultSettings, prestigeOf, syncRecruiting, coachShortlist, hireUnnamed } from './league.js?v=20261201013857';
+import { starsLabel, describeUnit, POS, RATING_LABEL } from './recruiting.js?v=20261201013857';
+import { sideOf } from './data.js?v=20261201013857';
+import { hotSeat, HEAT } from './hotseat.js?v=20261201013857';
+import { setRating } from './ratings.js?v=20261201013857';
+import { confFormatName, postseasonFinish, postseasonDetail, postseasonRecord, wsTeams, postWeeks, regWeeksOf, ncaaConfig, ncaaProblems, fieldSize, hasSupers, formatSummary, proposeField, DEFAULT_NCAA, mcwsVenue, allEvents, gameVenue } from './postseason.js?v=20261201013857';
+import { MIDWEEK, MIDWEEK_FREQ, MIDWEEK_SHARE, DEFAULT_TOURNEY_WEEKS, DEFAULT_REG_WEEKS } from './schedule.js?v=20261201013857';
+import { exportLeague, clearLeague } from './store.js?v=20261201013857';
+import { clamp, fmtPct } from './util.js?v=20261201013857';
+import { recordBook, teamPollHistory, headToHead } from './records.js?v=20261201013857';
 // Win or loss for a team (no ties in this sport).
 const resultFor = (g, t) => (winnerOf(g) === t ? 'W' : 'L');
 
@@ -642,10 +642,11 @@ function teamH2HTab(name) {
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // A calendar date for a game: each week is seven days after the last.
-// A postseason game played Monday to Wednesday after its event's weekend
-// (a Monday World Series game after Friday to Sunday) belongs to the
-// following days; one that opens its event (a Tuesday start of a 7- or
-// 8-team regional) stays in its own week.
+// A postseason game that comes after a later weekday's game of its event
+// in the same week (a Monday World Series game after Friday to Sunday, the
+// MCWS's Thursday if-necessary games) belongs to the following week's days;
+// one that opens its event (a Tuesday start of a 7- or 8-team regional)
+// stays in its own week.
 export function gameDate(s, g) {
   // Seasons are academic years (the 2030 season is 2030–31), and softball
   // and baseball are spring sports: softball opens in mid-February 2031,
@@ -655,7 +656,7 @@ export function gameDate(s, g) {
   const fri = 1 + ((5 - feb1.getUTCDay() + 7) % 7) + 7;
   const mon = new Date(Date.UTC(s.year + 1, 1, fri - 4 + 7 * (s.settings?.startWeeksLater || 0)));
   let d = (g.week - 1) * 7 + Math.max(0, DOW.indexOf(g.day));
-  if (['regional', 'super', 'mcws'].includes(g.type) && ['Mon', 'Tue', 'Wed'].includes(g.day)
+  if (['regional', 'super', 'mcws'].includes(g.type)
     && s.games.some(x => x.event === g.event && x.week === g.week && (x.order ?? 0) < (g.order ?? 0) && DOW.indexOf(x.day) > DOW.indexOf(g.day))) d += 7;
   const date = new Date(mon); date.setUTCDate(mon.getUTCDate() + d);
   return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
