@@ -29,6 +29,21 @@ try:
             conf = sel.split("'")[1]
             pg.click(f".st-link[data-stc='{conf}']"); pg.wait_for_selector(sel, state="attached")
             pg.evaluate(open_all); pg.select_option(sel, val); pg.wait_for_timeout(200)
+        # A bracket from AAU Dynasty's bracket editor (its library database):
+        # listed as a tournament format for a conference it fits.
+        pg.evaluate("""async () => { const C = await import('./js/custom-bracket.js'); const br = C.finish({ ...C.poolPlayTemplate({ teams: 6, pools: 2, advance: 'final' }), id: 'b-ui' }, 'UI pools');
+          await new Promise((res, rej) => { const r = indexedDB.open('aau-brackets', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+            r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put([br], 'library'); t.oncomplete = () => { r.result.close(); res(); }; }; r.onerror = rej; }); }""")
+        pg.reload(); pg.wait_for_selector(".st-side")
+        confs = pg.evaluate("[...document.querySelectorAll('.st-link[data-stc]')].map(b => b.dataset.stc).filter(c => !['all', 'Big Ten', 'Ivy League'].includes(c))")
+        custom_conf = None
+        for c in confs:
+            pg.click(f".st-link[data-stc='{c}']"); pg.wait_for_selector(f"select[data-format='{c}']", state="attached")
+            if pg.locator(f"select[data-format='{c}'] option[value='custom:b-ui']").count():
+                pg.evaluate(open_all); pg.select_option(f"select[data-format='{c}']", "custom:b-ui"); pg.wait_for_timeout(200)
+                assert pg.locator(f"select[data-size='{c}']").is_disabled(), "a custom bracket sets the tournament size"
+                custom_conf = c; break
+        assert custom_conf, "the bracket library's bracket is offered"
         pg.goto(url + "#/schedule"); pg.wait_for_selector(".game")
         pg.click("#w-sim"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/02-schedule.png", full_page=False)
@@ -112,6 +127,9 @@ try:
         pg.click("#ct-sim"); pg.wait_for_timeout(800)
         pg.goto(url + "#/postseason"); pg.click("[data-pt=conf]"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/07b-conf-brackets.png", full_page=True)
+        card = pg.locator(".card", has_text=f"{custom_conf} Tournament").first
+        assert card.locator(".cb-pool").count() == 2 and "Champion:" in card.inner_text(), "a custom bracket: pools, then its champion"
+        card.screenshot(path=f"{OUT}/07c-custom-bracket.png")
         pg.goto(url + "#/postseason"); pg.click("[data-pt=field]"); pg.wait_for_timeout(300)
         pg.screenshot(path=f"{OUT}/08a-field-pick.png", full_page=True)
         assert pg.locator("#f-lock").count() == 0, "can't announce before confirming"
