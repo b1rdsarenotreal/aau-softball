@@ -1278,6 +1278,6 @@ dialog.wide:not(.bx-modal) .modal-body { max-height: calc(100vh - 140px); overfl
 .cb-table td { padding: 2px 4px; }
 .cb-table td.num { white-space: nowrap; }
 .cb-days { display: flex; gap: 14px; align-items: flex-start; padding-bottom: 6px; }
-.cb-day { width: 230px; flex: 0 0 230px; display: flex; flex-direction: column; gap: 8px; }
+.cb-day { width: 260px; flex: 0 0 260px; display: flex; flex-direction: column; gap: 8px; }
 .cb-head { font: 700 13px var(--display, inherit); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 2px solid var(--optic, #c9a227); padding-bottom: 3px; margin-bottom: 2px; }
 .cb-node { min-height: 56px; }

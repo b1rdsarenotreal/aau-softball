@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261203192846';
-import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261203192846';
-import { generatePoll } from './polls.js?v=20261203192846';
-import { hashStr } from './util.js?v=20261203192846';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261203192846';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261203200946';
+import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261203200946';
+import { generatePoll } from './polls.js?v=20261203200946';
+import { hashStr } from './util.js?v=20261203200946';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261203200946';
 
 // ---------- tournament format ----------
 
@@ -584,6 +584,10 @@ function eventChampion(ev) {
 
 export function runnerUp(ev) {
   if (!ev?.champion) return null;
+  if (ev.kind === 'custom') { // the last game played among those that can crown the champion
+    const n = [...ev.nodes].reverse().find(x => (ev.final || []).includes(x.key) && x.winner && x.winner !== BYE);
+    return n ? (n.winner === ev.champion ? n.loser : n.winner) || null : null;
+  }
   if (ev.kind === 'series') return ev.seeds.find(t => t !== ev.champion) || null;
   const finalKey = ev.kind === 'mcws' ? 'F1' : ev.kind === 'regional' ? 'G6' : ev.kind === 'de' ? 'CH' : ev.nodes[ev.nodes.length - 1].key;
   const n = nodeOf(ev, finalKey);

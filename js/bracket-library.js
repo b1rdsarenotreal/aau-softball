@@ -5,7 +5,7 @@
 // keeps its own copy (settings.customBrackets), so a bracket edited or
 // deleted later doesn't change a season already set.
 
-import { LIBRARY_DB, validate } from './custom-bracket.js?v=20261203192846';
+import { LIBRARY_DB, validate } from './custom-bracket.js?v=20261203200946';
 
 let cache = [];
 function readDb() {
