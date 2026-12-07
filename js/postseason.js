@@ -12,11 +12,11 @@
 //     bracket winners).
 // The format is locked into the season when the field is announced.
 
-import { blankGame, DAY_ORDER } from './schedule.js?v=20261204232705';
-import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261204232705';
-import { generatePoll } from './polls.js?v=20261204232705';
-import { hashStr } from './util.js?v=20261204232705';
-import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261204232705';
+import { blankGame, DAY_ORDER } from './schedule.js?v=20261206194956';
+import { sameConf, records, rpi, rating, indexName, usesNpi, confStandings, conferences, isFinal, winnerOf, loserOf, regularSeasonDone, regSeasonChamp, regSeasonChamps, quadrants, kpi, usesKpi } from './standings.js?v=20261206194956';
+import { generatePoll } from './polls.js?v=20261206194956';
+import { hashStr } from './util.js?v=20261206194956';
+import { resolveRef as cbResolve, condState as cbCond, bracketChampion as cbChampion, BYE as CB_BYE, refText as cbRefText } from './custom-bracket.js?v=20261206194956';
 
 // ---------- tournament format ----------
 
@@ -279,7 +279,7 @@ export const customBracketOf = (season, want) => (isCustomFormat(want) ? season.
 function customNodes(cb) {
   return cb.games.map(g => ({
     key: g.key, code: g.code, label: g.label || g.code, a: g.a, b: g.b, day: g.day, t: DAY_ORDER[g.day] + (+g.order || 0) / 100,
-    sec: g.sec || 'W', col: g.col || 0, ...(g.pool ? { pool: g.pool } : {}), ...(g.cond ? { cond: g.cond } : {}), ...(g.flip ? { flipOf: g.flip } : {}),
+    sec: g.sec || 'W', col: g.col || 0, ...(g.pool ? { pool: g.pool } : {}), ...(g.cond ? { cond: g.cond } : {}), ...(g.flip ? { flipOf: g.flip } : {}), ...(g.series ? { series: g.series } : {}), ...(g.site === 'home' ? { homeField: true } : {}),
   }));
 }
 function customEvent(ev, cb) {
@@ -533,8 +533,11 @@ function advanceEvent(season, ev, { type, week, name }) {
       // national seed is home.
       if (ia < 0 || ib < 0) { ia = nationalSeed(season, a); ib = nationalSeed(season, b); }
       let home = ia <= ib ? a : b, away = home === a ? b : a;
-      const hosted = ev.host && (home === ev.host || away === ev.host);
-      if (hosted && away === ev.host) [home, away] = [away, home];
+      // A custom bracket's home-field round is at the higher seed's field (the
+      // owner's ask, Dec. 2026): that school hosts the game.
+      const homeField = ev.kind === 'custom' && !!node.homeField, host = homeField ? (ia <= ib ? a : b) : ev.host;
+      const hosted = host && (home === host || away === host);
+      if (hosted && away === host) [home, away] = [away, home];
       // Game 2 of a series, and the "if necessary" game after a double-
       // elimination final, flip home and away. At a host's field the game is
       // still played there; the visitor is the home team (bats last).
@@ -544,7 +547,7 @@ function advanceEvent(season, ev, { type, week, name }) {
       const g = blankGame(season, {
         type, week, day: node.day,
         order: node.t != null ? node.t : DAY_ORDER[node.day] + (type !== 'conf' && ['Mon', 'Tue', 'Wed'].includes(node.day) ? 7 : 0) + (node.key === 'G6' ? 0.5 : 0) + (node.depth || 0) * 0.01,
-        home, away, neutral: !hosted || atHostAsVisitor, ...(atHostAsVisitor ? { site: ev.host } : {}), event: ev.id, node: node.key,
+        home, away, neutral: !hosted || atHostAsVisitor, ...(atHostAsVisitor ? { site: host } : {}), event: ev.id, node: node.key,
         label: `${name} · ${node.label}`,
         ...(ev.kind === 'series' ? { series: ev.id, bestOf: 3 } : node.key[0] === 'F' && ev.kind === 'mcws' ? { series: `${ev.id}-finals`, bestOf: 3 } : {}),
       });
