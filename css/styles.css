@@ -1281,3 +1281,6 @@ dialog.wide:not(.bx-modal) .modal-body { max-height: calc(100vh - 140px); overfl
 .cb-day { width: 260px; flex: 0 0 260px; display: flex; flex-direction: column; gap: 8px; }
 .cb-head { font: 700 13px var(--display, inherit); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 2px solid var(--optic, #c9a227); padding-bottom: 3px; margin-bottom: 2px; }
 .cb-node { min-height: 56px; }
+
+/* A tied poll rank (T-5) fits the rank column */
+.pb-rank.tie { font-size: 19px; letter-spacing: -.02em; white-space: nowrap; }
